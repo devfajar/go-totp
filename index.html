@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>2FA Golang</title>
+    <style>
+        body { font-family: sans-serif; padding: 20px; }
+        input { margin: 5px; padding: 5px; }
+    </style>
+</head>
+<body>
+<h1>Login</h1>
+<label for="userID"></label><input type="text" id="userID" value="11111111-1111-1111-1111-111111111111" />
+<button onclick="login()">Login</button>
+
+<h2>Step 1: Setup 2FA</h2>
+<button onclick="setup()">Setup</button>
+<div id="qrcode"></div>
+
+<h2>Step 2: Verify 2-Factor Authentication</h2>
+<label for="code"></label><input type="text" id="code" placeholder="Enter TOTP code" />
+<button onclick="verify()">Verify</button>
+
+<h2>Step 3: Access Premium Feature</h2>
+<button onclick="accessFeature()">Access Feature</button>
+<pre id="result"></pre>
+
+<script>
+    const API = "http://localhost:8080";
+    let userID = "11111111-1111-1111-1111-111111111111";
+
+    async function login() {
+        userID = document.getElementById("userID").value;
+        const res = await fetch(`${API}/login`, {
+            method: "POST",
+            headers: {"Content-Type": "application/json"},
+            body: JSON.stringify({ user_id: userID })
+        });
+        const data = await res.json();
+        alert("Logged in as " + data.email);
+    }
+
+    async function setup() {
+        const res = await fetch(`${API}/2fa/setup`, { method: "POST" });
+        const data = await res.json();
+        const qrURL = `https://chart.googleapis.com/chart?chs=200x200&cht=qr&chl=${encodeURIComponent(data.url)}`;
+        document.getElementById("qrcode").innerHTML = `
+    <p>Scan dengan Google Authenticator:</p>
+    <img src="${qrURL}" alt="QR Code">
+    <p>silahkan gunakan manual secret: <strong>${data.secret} </strong> kalau gambar tidak terlihat</p>
+  `;
+    }
+
+    async function verify() {
+        const code = document.getElementById("code").value;
+        const res = await fetch(`${API}/2fa/verify`, {
+            method: "POST",
+            headers: {"Content-Type": "application/json"},
+            body: JSON.stringify({
+                user_id: userID,
+                feature: "premium-feature",
+                code: code
+            })
+        });
+        const data = await res.json();
+        alert(data.success ? "Verified!" : "Invalid code");
+    }
+
+    async function accessFeature() {
+        const res = await fetch(`${API}/feature?user_id=${userID}`);
+        document.getElementById("result").innerText = await res.text();
+    }
+</script>
+</body>
+</html>
